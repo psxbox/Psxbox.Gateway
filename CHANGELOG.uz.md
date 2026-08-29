@@ -1,5 +1,13 @@
 # O'zgarishlar Tarixi
 
+## [3.0.0] - 2026-08-29
+
+### 💥 Breaking
+
+- `OnSetDeviceInfo` event imzosi o'zgardi: `Func<string, object, Task<string?>>` → `Func<GatewayClient, string, object, Task<string?>>`. Handler endi `GatewayClient` nusxasini ham oladi — SET_DEVICE_INFO'da imei o'zgarsa uni o'zi TB'ga attribute sifatida yuborishi uchun (`ConnectDeviceIfNeededAsync` + `SendAttributeAsync`, OnNewDevice naqshi).
+
+---
+
 ## [2.0.0] - 2026-08-18
 
 ### 💥 Breaking
