@@ -50,10 +50,11 @@ public partial class GatewayClient
     public event Func<string, Task<Dictionary<string, object>>>? OnGetDeviceInfo;
 
     /// <summary>
-    /// Set device config event with (device name, device data).
+    /// Set device config event with (gateway client, device name, device data).
     /// Handler qaytargan string RPC javob message sifatida TB ga boradi; null = default xabar.
+    /// Gateway client — handler imei kabi attribute'larni o'zi yuborishi uchun beriladi.
     /// </summary>
-    public event Func<string, object, Task<string?>>? OnSetDeviceInfo;
+    public event Func<GatewayClient, string, object, Task<string?>>? OnSetDeviceInfo;
 
     /// <summary>
     /// v1/gateway/rpc — TB'da tanlangan bola qurilmaga yo'naltirilgan RPC.
@@ -206,7 +207,7 @@ public partial class GatewayClient
 
             case "SET_DEVICE_INFO" when OnSetDeviceInfo != null:
                 return RpcResult.Ok(
-                    await OnSetDeviceInfo(request.DeviceName, request.Params)
+                    await OnSetDeviceInfo(this, request.DeviceName, request.Params)
                     ?? "Ma'lumotlar o'zgartirildi");
 
             case "GET_DEVICE_INFO" when OnGetDeviceInfo != null:
