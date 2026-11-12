@@ -23,7 +23,7 @@ public partial class GatewayClient : IDisposable
 
     public const int ATTRIBUTE_REQUEST_TIMEOUT = 7000;
 
-    private readonly MqttClientInfo _mqttClientInfo;
+    private MqttClientInfo _mqttClientInfo;
     private IMqttReconnectClient _mqttClient;
     private readonly ILogger? _logger;
     public event Action<string, byte[]>? OnMessage;
@@ -76,11 +76,16 @@ public partial class GatewayClient : IDisposable
 
     internal int AttributeRequestTimeout { get; set; } = ATTRIBUTE_REQUEST_TIMEOUT;
 
-    private async Task MqttClientOnDisconnectedAsync()
+    private Task MqttClientOnDisconnectedAsync()
     {
+        // MQTTnet har bir muvaffaqiyatsiz qayta ulanish urinishida ham DisconnectedAsync chaqiradi.
+        // Kesh faqat haqiqiy uzilishda tozalanadi, aks holda uzilish davomida har urinishdan keyin
+        // har bir qurilma uchun v1/gateway/connect qayta navbatga qo'yiladi.
+        // Uzilish paytida navbatga qo'yilgan connect'lar ulanganda telemetriyadan oldin (FIFO) yuboriladi.
+        if (IsConnected)
+            _connectedDevices.Clear();
         IsConnected = false;
-        _connectedDevices.Clear();
-        await Task.CompletedTask;
+        return Task.CompletedTask;
     }
 
     private async Task MqttClientOnConnectedAsync()
@@ -139,8 +144,18 @@ public partial class GatewayClient : IDisposable
             StopAsync().Wait(3000);
         }
 
+        _mqttClient.OnMessage -= MqttClientOnMessageAsync;
+        _mqttClient.OnConnected -= MqttClientOnConnectedAsync;
+        _mqttClient.OnDisconnected -= MqttClientOnDisconnectedAsync;
         _mqttClient.Dispose();
-        _mqttClient = new MqttAutoReconnectClient(_mqttClientInfo);
+
+        _mqttClientInfo = clientInfo;
+        IsConnected = false;
+        _connectedDevices.Clear();
+        _mqttClient = new MqttAutoReconnectClient(_mqttClientInfo, _logger);
+        _mqttClient.OnMessage += MqttClientOnMessageAsync;
+        _mqttClient.OnConnected += MqttClientOnConnectedAsync;
+        _mqttClient.OnDisconnected += MqttClientOnDisconnectedAsync;
     }
 
     public Task UnsubscribeAsync(string topic)
